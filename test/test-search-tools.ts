@@ -171,6 +171,13 @@ test("find globs, path globs, hidden files, ignore rules, limits and no matches"
 		assert.match(output, /\.hidden.ts/);
 		assert.doesNotMatch(output, /ignored.ts/);
 		assert.equal(text(await find.execute("find", { pattern: "src/**/*.spec.ts" })), "src/one.spec.ts");
+		await mkdir(join(f.project, "pkg/src"), { recursive: true });
+		await writeFile(join(f.project, "pkg/src/nested.spec.ts"), "");
+		for (const pattern of ["src/*.spec.ts", "./src/*.spec.ts", "././src/*.spec.ts"]) {
+			assert.equal(text(await find.execute("find", { pattern })), "src/one.spec.ts");
+		}
+		assert.match(text(await find.execute("find", { pattern: "**/src/*.spec.ts" })), /pkg\/src\/nested.spec.ts/);
+		assert.equal(text(await find.execute("find", { pattern: "src/*.spec.ts", path: "pkg" })), "src/nested.spec.ts");
 		const limited = await find.execute("find", { pattern: "*.ts", limit: 1 });
 		assert.equal(limited.details.resultLimitReached, 1);
 		assert.equal(text(limited).split("\n\n")[0].split("\n").length, 1);

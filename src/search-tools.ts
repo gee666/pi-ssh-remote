@@ -248,19 +248,20 @@ fi`, "\n", (line) => {
 
 	const find: ReturnType<typeof createFindTool> = {
 		...createFindTool(localCwd),
-		description: "Find files and directories by glob over SSH only. Requires fd on the remote PATH with --no-require-git and --max-results support, and bash. Includes dotfiles, respects ignore files, and returns paths relative to the search directory. Path-containing globs match full paths. Defaults to 1000 results and 50KB of head-truncated output. Paths are remote POSIX paths relative to the remote project; ~/ uses the remote home. Timeout: 60s.",
+		description: "Find files and directories by glob over SSH only. Requires fd on the remote PATH with --no-require-git and --max-results support, and bash. Includes dotfiles, respects ignore files, and returns paths relative to the search directory. Path-containing globs are relative to the search directory; use **/ for any depth. Defaults to 1000 results and 50KB of head-truncated output. Paths are remote POSIX paths relative to the remote project; ~/ uses the remote home. Timeout: 60s.",
 		async execute(_id, params, signal) {
 			const limit = integer(params.limit, 1000, "limit");
-			let pattern = params.pattern;
+			const pattern = params.pattern.replace(/^(?:\.\/)+/, "");
 			const args = ["fd", "--glob", "--color=never", "--hidden", "--no-require-git", "--print0", "--max-results", String(limit)];
 			if (pattern.includes("/")) {
 				args.push("--full-path");
-				if (!pattern.startsWith("/") && !pattern.startsWith("**/") && pattern !== "**") pattern = `**/${pattern}`;
 			}
-			args.push("--", pattern, ".");
+			// fd matches absolute paths in full-path mode; anchor at the remote cwd.
+			const shellPattern = pattern.includes("/") && !pattern.startsWith("/")
+				? `"$PWD"/${quote(pattern)}` : quote(pattern);
 			const output = new Output();
 			let count = 0;
-			await run(searchPath(params.path) + `cd -- "$search_path" || exit 2\n${args.map(quote).join(" ")}`,
+			await run(searchPath(params.path) + `cd -- "$search_path" || exit 2\n${args.map(quote).join(" ")} -- ${shellPattern} .`,
 				"\0", (entry) => {
 					if (entry && count++ < limit) output.add(entry.replace(/^\.\//, ""));
 				}, signal);

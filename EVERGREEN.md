@@ -55,7 +55,7 @@ host keys, cancellation, and exit codes. Tool-workflow integration joins actual
 Pi factories to SSH and checks the local-skill exception and project isolation.
 E2E requires model-issued read/write/edit/bash calls in inherited SSH and
 local-first modes, verifies a remote-only nonce and resulting files, and ensures
-the local launch directory stays untouched. Tested with installed Pi 1.5.2.
+the local launch directory stays untouched. Tested with installed Pi 1.6.0.
 E2E also checks saved system-message cwd sections in both modes; the session
 header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
 prompt text and structured prompt cwd in remote and local-first modes.
@@ -67,6 +67,13 @@ The session header cwd remains local, not the SSH project path. Continue's
 runtime-only local cwd and Fork's new local session do not change explicit remote
 tool cwd binding or structured remote prompt cwd. No runtime change is needed.
 Interactive missing-cwd choices are not covered by the CLI e2e suite.
+
+## Pi 1.6.0 compatibility
+Remote find strips leading ./ and anchors path globs at the search directory;
+**/ explicitly searches any depth. Regression tests cover nested search roots.
+The keepalive test retains a 250ms rejection bound but allows the replacement
+SSH handshake the enclosing test's timeout. No transport change was needed.
+No pi.exec calls or mutations of cached TUI render arrays require adaptation.
 
 ## Relevant changelog topics
 Tool factory context/cwd and execution contracts; dynamic tool activation;

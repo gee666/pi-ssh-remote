@@ -244,7 +244,9 @@ test("keepalive timeout rejects shared SFTP opens and reconnects without stale s
 	assert.equal(remote.isConnected, false);
 	assert.ok(remote.lastFailure);
 	await waitFor(() => attempts[0].closed, "timed-out client was not destroyed");
-	const [first, second] = await promptly(Promise.all([remote.getSftp(), remote.getSftp()]));
+	// A fresh SSH handshake is not a pending-operation rejection: allow
+	// its network round trips rather than applying the 250ms failure bound.
+	const [first, second] = await Promise.all([remote.getSftp(), remote.getSftp()]);
 	assert.equal(first, second);
 	assert.equal(attempts.length, 2);
 	attempts[0].client.emit("error", timeoutError());
