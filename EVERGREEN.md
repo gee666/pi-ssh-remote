@@ -55,7 +55,7 @@ host keys, cancellation, and exit codes. Tool-workflow integration joins actual
 Pi factories to SSH and checks the local-skill exception and project isolation.
 E2E requires model-issued read/write/edit/bash calls in inherited SSH and
 local-first modes, verifies a remote-only nonce and resulting files, and ensures
-the local launch directory stays untouched. Tested with installed Pi 1.6.0.
+the local launch directory stays untouched. Tested with installed Pi 1.6.1.
 E2E also checks saved system-message cwd sections in both modes; the session
 header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
 prompt text and structured prompt cwd in remote and local-first modes.
@@ -74,6 +74,16 @@ Remote find strips leading ./ and anchors path globs at the search directory;
 The keepalive test retains a 250ms rejection bound but allows the replacement
 SSH handshake the enclosing test's timeout. No transport change was needed.
 No pi.exec calls or mutations of cached TUI render arrays require adaptation.
+
+## Pi 1.6.1 compatibility
+Remote bash supplies only operations; Pi owns truncation, local spill files,
+`fullOutputError` details and structured `full_output_error`. User `!` likewise
+returns operations, not a replacement BashResult, so Pi retains output and
+reports spill failures without an extension change. Tool-workflow tests cover
+a >50KB line followed by an empty line retaining its tail and saving full output
+locally. Spill-write failures are not injected by this suite.
+Existing select/input dialogs ask questions and folder-creation confirm requests
+permission; Pi's default blocked kinds fit, so no override is needed.
 
 ## Relevant changelog topics
 Tool factory context/cwd and execution contracts; dynamic tool activation;

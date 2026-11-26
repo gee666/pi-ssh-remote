@@ -77,6 +77,21 @@ test("public Pi tools complete a remote file workflow without touching the local
 					assert.equal(text(result), `${remoteCwd}\n${edited}`);
 					assert.equal(text(await read.execute("verified", { path: output })), `${edited}Verified by bash\n`);
 
+					// Pi owns truncation and local spill files, even for remote bash output.
+					const longOutput = `${"x".repeat(60_000)}REMOTE TAIL\n\n`;
+					await writeFile(path.join(remoteCwd, "long-output.txt"), longOutput);
+					const truncated = await bash.execute("long-output", { command: "cat long-output.txt" });
+					assert.match(text(truncated), /x+REMOTE TAIL\n\n/);
+					assert.equal(truncated.details?.truncation?.truncated, true);
+					assert.equal(truncated.details?.fullOutputError, undefined);
+					const spillPath = truncated.details?.fullOutputPath;
+					assert.ok(spillPath);
+					try {
+						assert.equal(await readFile(spillPath, "utf8"), longOutput);
+					} finally {
+						await rm(spillPath, { force: true });
+					}
+
 					// Only advertised skill files bypass SSH; ordinary relative reads above do not.
 					assert.equal(text(await read.execute("skill", { path: skill })), "LOCAL ADVERTISED SKILL\n");
 					assert.equal(await readFile(path.join(localCwd, "input.txt"), "utf8"), "LOCAL INPUT\n");
