@@ -46,8 +46,8 @@ E2E uses `EVERGREEN_PI_BIN` or `pi` on PATH, stdin ignored, saved sessions,
 isolated config/home, and a loopback SSH server; credentials/catalog are copied
 from `PI_CODING_AGENT_DIR` or ~/.pi/agent and removed after the test.
 Unit tests protect config selection/import, skills, search, and picker behavior.
-The real Pi RPC startup test passes a single-target settings file without UI replies
-or global connection settings and verifies remote selection and read-only loading.
+The real Pi RPC startup test passes a single-target settings file with stdin
+ignored and verifies remote selection from startup events and read-only loading.
 Mode/lifecycle integration tests protect activation, switching without context
 loss, connection reuse, local opt-in, inherited selection, and fail-closed setup.
 Transport integration covers atomic/binary I/O, SFTP fallback, reconnect, auth,
@@ -55,7 +55,7 @@ host keys, cancellation, and exit codes. Tool-workflow integration joins actual
 Pi factories to SSH and checks the local-skill exception and project isolation.
 E2E requires model-issued read/write/edit/bash calls in inherited SSH and
 local-first modes, verifies a remote-only nonce and resulting files, and ensures
-the local launch directory stays untouched. Tested with installed Pi 1.6.1.
+the local launch directory stays untouched. Tested with installed Pi 1.7.0.
 E2E also checks saved system-message cwd sections in both modes; the session
 header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
 prompt text and structured prompt cwd in remote and local-first modes.
@@ -84,6 +84,11 @@ a >50KB line followed by an empty line retaining its tail and saving full output
 locally. Spill-write failures are not injected by this suite.
 Existing select/input dialogs ask questions and folder-creation confirm requests
 permission; Pi's default blocked kinds fit, so no override is needed.
+
+## Pi 1.7.0 compatibility
+The `user_bash` hook supplies operations only: Pi owns the `!` cancel hint and
+`!!` context accounting. Pi also owns terminal resume and preservation of typed
+resource/restriction flags; the extension does not rebuild resume arguments.
 
 ## Relevant changelog topics
 Tool factory context/cwd and execution contracts; dynamic tool activation;

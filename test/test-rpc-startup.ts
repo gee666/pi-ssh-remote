@@ -9,7 +9,7 @@ function record(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object";
 }
 
-test("real Pi RPC starts with a single-target file and no UI replies", { timeout: 30_000 }, async (t) => {
+test("real Pi RPC starts with a single-target file and no UI replies", { timeout: 60_000 }, async (t) => {
 	await mkdir("tmp", { recursive: true });
 	const root = await mkdtemp(path.resolve("tmp/rpc-startup-"));
 	t.after(() => rm(root, { recursive: true, force: true }));
@@ -35,33 +35,18 @@ test("real Pi RPC starts with a single-target file and no UI replies", { timeout
 		"--no-extensions", "-e", path.resolve("src/index.ts"), "--no-mcp", "--no-skills",
 		"--no-prompt-templates", "--no-themes", "--no-context-files", "--offline", "--no-session",
 		"--mode", "rpc", "--ssh-remote-config", file,
-	], { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
+	], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], timeout: 45_000, killSignal: "SIGKILL" });
 	t.after(() => child.kill("SIGKILL"));
 	let stderr = "";
+	let stdout = "";
 	child.stderr.setEncoding("utf8").on("data", (data: string) => { stderr += data; });
-	const messages: unknown[] = [];
-	await new Promise<void>((resolve, reject) => {
-		let buffer = "";
-		const timer = setTimeout(() => reject(new Error(`RPC startup timed out: ${stderr}`)), 20_000);
-		const finish = (error?: Error) => { clearTimeout(timer); if (error) reject(error); else resolve(); };
-		child.once("error", finish);
-		child.once("exit", (code) => finish(new Error(`Pi exited ${code}: ${stderr}`)));
-		child.stdout.setEncoding("utf8").on("data", (data: string) => {
-			buffer += data;
-			for (;;) {
-				const newline = buffer.indexOf("\n");
-				if (newline < 0) break;
-				const line = buffer.slice(0, newline);
-				buffer = buffer.slice(newline + 1);
-				try {
-					const event: unknown = JSON.parse(line);
-					messages.push(event);
-					if (record(event) && event.id === "messages") finish();
-				} catch (error) { finish(new Error(`Invalid RPC output: ${line}`, { cause: error })); }
-			}
-		});
-		child.stdin.write(JSON.stringify({ id: "messages", type: "get_messages" }) + "\n");
+	child.stdout.setEncoding("utf8").on("data", (data: string) => { stdout += data; });
+	const code = await new Promise<number | null>((resolve, reject) => {
+		child.once("error", reject);
+		child.once("close", resolve);
 	});
+	assert.equal(code, 0, `Pi exited ${code}: ${stderr}\n${stdout}`);
+	const messages: unknown[] = stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
 	assert.ok(!messages.filter(record).some((event) => event.type === "extension_ui_request" && ["select", "input", "confirm"].includes(String(event.method))), JSON.stringify(messages));
 	assert.ok(JSON.stringify(messages).includes(`SSH connected to: rpc, CWD: ${remote}`), JSON.stringify(messages));
 	assert.equal(await readFile(file, "utf8"), raw);
