@@ -55,7 +55,7 @@ host keys, cancellation, and exit codes. Tool-workflow integration joins actual
 Pi factories to SSH and checks the local-skill exception and project isolation.
 E2E requires model-issued read/write/edit/bash calls in inherited SSH and
 local-first modes, verifies a remote-only nonce and resulting files, and ensures
-the local launch directory stays untouched. Tested with installed Pi 1.7.0.
+the local launch directory stays untouched. Tested with installed Pi 1.8.0.
 E2E also checks saved system-message cwd sections in both modes; the session
 header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
 prompt text and structured prompt cwd in remote and local-first modes.
@@ -89,6 +89,14 @@ permission; Pi's default blocked kinds fit, so no override is needed.
 The `user_bash` hook supplies operations only: Pi owns the `!` cancel hint and
 `!!` context accounting. Pi also owns terminal resume and preservation of typed
 resource/restriction flags; the extension does not rebuild resume arguments.
+
+## Pi 1.8.0 compatibility
+Local bash delegates to Pi's factory, so Pi owns Windows Git Bash command
+transport and shell selection under WSL. Remote bash and `!` receive the raw
+command through `BashOperations` and send it to the SSH host's `bash -c`.
+Pi owns `SessionManager.open()` storage for new, forked, and cloned sessions;
+SSH cwd routing does not use the session file's directory. Pi's `@` file
+completion is separate from the extension's remote directory picker.
 
 ## Relevant changelog topics
 Tool factory context/cwd and execution contracts; dynamic tool activation;
