@@ -11,11 +11,16 @@ Start locally unless an SSH flag, dedicated settings file, or inherited project 
 Keep conversation context when switching servers/directories; failed or cancelled
 switches keep the previous location. Reuse connections, pin host keys, write
 atomically, reconnect file operations, and never silently rerun bash commands.
-Mixed modes must keep local and remote namespaces distinct. Subprocesses inherit
+Mixed modes must keep local and remote namespaces distinct. Plain SSH leaves
+search inactive by default, but explicitly enabled search must be remote, not local.
+Subprocesses inherit
 `PI_CODING_AGENT_SSH_REMOTE_PROJECT`, not mixed-mode local-access permissions.
 
 ## Pi integration (public APIs)
 `ExtensionAPI`: flags, commands, tool registration/activation, custom messages.
+Retired aliases use `hidden` exposure so Pi cannot reactivate them on a registry
+refresh. Codemode uses the same active `direct` tool definitions and scope
+metadata; the extension does not change deferred tools or MCP namespaces.
 Hooks: `session_start`, `session_shutdown`, `before_agent_start`, `user_bash`.
 Exported read/write/edit/bash factories accept SSH operation adapters; exported
 search factories supply local mixed-mode tools. Tool execution context cwd is
@@ -55,7 +60,9 @@ host keys, cancellation, and exit codes. Tool-workflow integration joins actual
 Pi factories to SSH and checks the local-skill exception and project isolation.
 E2E requires model-issued read/write/edit/bash calls in inherited SSH and
 local-first modes, verifies a remote-only nonce and resulting files, and ensures
-the local launch directory stays untouched. Tested with installed Pi 1.8.0.
+the local launch directory stays untouched. It also exercises `api()` and
+alternate tool spellings against explicit plain-SSH `ls` and the separate
+local-first `ls` and `ls-ssh` routes. Tested with installed Pi 1.9.0.
 E2E also checks saved system-message cwd sections in both modes; the session
 header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
 prompt text and structured prompt cwd in remote and local-first modes.

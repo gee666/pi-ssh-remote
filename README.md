@@ -1,6 +1,6 @@
 # pi ssh remote
 
-Tested against Pi 1.8.0
+Tested against Pi 1.9.0
 
 `oira666_pi-ssh-remote` is a pi extension that makes the built-in `read`, `write`, `edit`, and `bash` tools operate on a remote SSH project instead of the local filesystem. The agent works as if it were running natively on the remote server. Available skills are the exception: `read` checks their advertised paths locally first, then falls back to SSH if the local file is absent. This also covers supporting files inside directory skills. Ordinary project reads, writes, edits, and shell commands remain remote.
 
@@ -80,7 +80,7 @@ pi --ssh-local-first  # bash runs locally; bash-ssh runs remotely
 
 Every mixed-mode tool has the same arguments as its unsuffixed counterpart. For example, `read-local` and `grep-local` access local files in `--ssh-local`; `read-ssh` and `grep-ssh` access remote files in `--ssh-local-first`. Local relative paths use the directory where pi started. Remote paths use the selected SSH project. The system prompt identifies both locations.
 
-Remote `grep` requires `rg` on the server's PATH. Remote `find` requires `fd` supporting `--no-require-git` and `--max-results`. Remote `ls` uses bash builtins. Search tools have a 60-second timeout and truncate output at 50KB. These extra requirements apply only to the mixed-mode search tools, not plain `--ssh`.
+Remote `grep` requires `rg` on the server's PATH. Remote `find` requires `fd` supporting `--no-require-git` and `--max-results`. Remote `ls` uses bash builtins. Search tools have a 60-second timeout and truncate output at 50KB. Plain `--ssh` leaves search tools inactive by default. If enabled in Pi, they search the SSH project and have the same requirements as mixed-mode remote search.
 
 The startup modes are enabled only by their startup flags, never by a saved session or the inherited project environment variable. Local access can also be enabled during a session with `/ssh:include-local`. Pass only one mode flag. SSH-backed reads retain the local-first exception for advertised skills and their supporting files. Other explicit local tools access the local filesystem normally.
 

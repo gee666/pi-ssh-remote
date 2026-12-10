@@ -93,10 +93,8 @@ function registerFailClosedTools(pi: ExtensionAPI, localCwd: string, message: st
 		createBashTool(localCwd, { operations: failClosedBashOps(message) }),
 	];
 	for (const tool of tools) pi.registerTool(namedTool(tool, suffix, "SSH unavailable."));
-	if (mode !== "ssh") {
-		for (const tool of [createGrepTool(localCwd), createFindTool(localCwd), createLsTool(localCwd)]) {
-			pi.registerTool({ ...namedTool(tool, suffix, "SSH unavailable."), execute: refuse });
-		}
+	for (const tool of [createGrepTool(localCwd), createFindTool(localCwd), createLsTool(localCwd)]) {
+		pi.registerTool({ ...namedTool(tool, suffix, "SSH unavailable."), defaultActive: mode !== "ssh", execute: refuse });
 	}
 }
 
@@ -315,7 +313,8 @@ export default function piSshRemote(pi: ExtensionAPI) {
 				createWriteTool(cwd, { operations: createRemoteWriteOps(remoteFs) }),
 				createEditTool(cwd, { operations: createRemoteEditOps(remoteFs) }),
 				createBashTool(cwd, { operations: createRemoteBashOps(remote, localCwd) }),
-				...(withSearch ? createRemoteSearchTools(remote, localCwd) : []),
+				// Replace even inactive built-ins so an explicit tool selection cannot expose local search.
+				...createRemoteSearchTools(remote, localCwd).map((tool) => ({ ...tool, defaultActive: withSearch })),
 			];
 			const nextTools = [
 				...(mode === "ssh" ? [] : localTools(localCwd).map((tool) => namedTool(tool, mode === "ssh-local" ? "-local" : "", `LOCAL machine. Working directory: ${localCwd}.`))),
@@ -327,10 +326,19 @@ export default function piSshRemote(pi: ExtensionAPI) {
 				} satisfies ToolDefinition, mode === "ssh-local-first" ? "-ssh" : "", `SSH server ${project.serverName}. Working directory: ${cwd}.`)),
 			];
 			const activeBefore = pi.getActiveTools();
+			const retired = installedTools.filter((tool) => !nextTools.some((next) => next.name === tool.name));
+			const previousTools = installedTools.length ? installedTools : localTools(localCwd);
+			const added: ToolDefinition[] = [];
 			try {
-				for (const tool of nextTools) pi.registerTool(tool);
+				for (const tool of nextTools) {
+					pi.registerTool(tool);
+					if (!previousTools.some((previous) => previous.name === tool.name)) added.push(tool);
+				}
+				// Deactivation alone does not prevent an explicit allowlist from reactivating aliases on a refresh.
+				for (const tool of retired) pi.registerTool({ ...tool, exposure: "hidden" });
 			} catch (error) {
-				for (const tool of installedTools.length ? installedTools : localTools(localCwd)) pi.registerTool(tool);
+				for (const tool of previousTools) pi.registerTool(tool);
+				for (const tool of added) pi.registerTool({ ...tool, exposure: "hidden" });
 				pi.setActiveTools(activeBefore);
 				throw error;
 			}

@@ -107,8 +107,9 @@ test("startup modes and explicit opt-in", async (t) => {
 					const expected = mode === "ssh" ? core : mode === "ssh-local"
 						? [...all, ...all.map((n) => n + "-local")]
 						: [...all, ...all.map((n) => n + "-ssh")];
-					assert.deepEqual([...h.tools.keys()].sort(), expected.sort());
+					assert.deepEqual([...h.tools.keys()].sort(), (mode === "ssh" ? all : expected).sort());
 					assert.deepEqual(h.active().sort(), expected.sort());
+					if (mode === "ssh") assert.equal(h.tools.get("ls")?.defaultActive, false);
 					const remoteSuffix = mode === "ssh-local-first" ? "-ssh" : "";
 					assert.match(await h.run("read" + remoteSuffix, { path: "remote.txt" }), /REMOTE_ONLY/);
 					assert.match(await h.run("bash" + remoteSuffix, { command: "pwd" }), new RegExp(remoteDir));
@@ -158,8 +159,13 @@ test("startup modes and explicit opt-in", async (t) => {
 				await writeFile(file, raw);
 				const h = harness([], false, file);
 				Object.assign(h.ctx, { hasUI: true, mode: "rpc" });
-				try { await h.start(); await assert.rejects(h.run("bash", { command: "pwd" }), /SSH remote mode is active but unavailable/); }
-				finally { await h.stop(); }
+				try {
+					h.pi.setActiveTools([...h.active(), "grep", "find", "ls"]);
+					await h.start();
+					for (const name of ["bash", "grep", "find", "ls"]) {
+						await assert.rejects(h.run(name, { command: "pwd" }), /SSH remote mode is active but unavailable/);
+					}
+				} finally { await h.stop(); }
 			}
 		});
 		await t.test("remote write and edit ignore the local session context cwd", async () => {
@@ -202,7 +208,7 @@ test("startup modes and explicit opt-in", async (t) => {
 		});
 		await t.test("inherited project keeps legacy SSH-only mode", async () => {
 			const h = harness([], true);
-			try { await h.start(); assert.deepEqual([...h.tools.keys()].sort(), core.sort()); }
+			try { await h.start(); assert.deepEqual(h.active().sort(), core.sort()); }
 			finally { await h.stop(); }
 		});
 		await t.test("conflicting mode flags fail closed", async () => {
@@ -507,6 +513,10 @@ test("startup modes and explicit opt-in", async (t) => {
 						...all, ...(includeLocal ? all.map((name) => name + "-local") : []), unrelated.name,
 					].sort());
 					assert.equal(h.tools.get(unrelated.name), unrelated);
+					for (const name of all) {
+						assert.equal(h.tools.get(`${name}-ssh`)?.exposure, "hidden");
+						assert.equal(h.tools.get(`${name}-local`)?.exposure, includeLocal ? undefined : "hidden");
+					}
 					assert.equal((await h.run("bash", { command: "pwd" })).trim(), remoteDir);
 					assert.match(await h.run("read", { path: "remote.txt" }), /REMOTE_ONLY/);
 					assert.ok(h.bash(), "user bash switches from local to remote");

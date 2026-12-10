@@ -1,7 +1,6 @@
 /**
- * Optional SSH search tools for mixed local/remote sessions. Registration and
- * naming belong to the caller; constructing these tools does not connect or
- * change plain --ssh mode. No command or filesystem probe runs locally.
+ * Optional SSH search tools. Registration and naming belong to the caller;
+ * constructing these tools does not connect. No command or filesystem probe runs locally.
  *
  * Remote requirements: bash; rg for grep; fd with --no-require-git and
  * --max-results for find. ls uses only bash builtins. All calls have a 60s

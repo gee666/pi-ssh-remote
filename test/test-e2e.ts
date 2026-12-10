@@ -62,13 +62,20 @@ test("installed Pi works on the remote project, not its local launch directory",
 			await writeFile(path.join(remote, "source.txt"), `${nonce} ALPHA\n`);
 			await writeFile(path.join(local, "source.txt"), "LOCAL_DECOY ALPHA\n");
 			const suffix = mode === "ssh" ? "" : "-ssh";
+			const remoteMarker = `remote-${nonce}`;
+			await writeFile(path.join(remote, remoteMarker), "");
+			await writeFile(path.join(local, "local-only-marker"), "");
+			const probe = mode === "ssh"
+				? `return [await api("ls"), await tools.Ls({})];`
+				: `return [await api("ls-ssh", "ls"), await tools.LS_SSH({}), await tools.Ls({})];`;
 			const sessionDir = path.join(root, "sessions", mode);
 			const output = await runPi([
-				"--no-extensions", "--extension", extension, "--no-mcp", "--no-skills",
+				"--extension", extension, "--no-mcp", "--no-skills", // Keep built-in codemode enabled.
 				"--no-prompt-templates", "--no-themes", "--no-context-files", "--offline",
 				"--session-dir", sessionDir, "--mode", "json", "--print", "--model", model,
-				...(mode === "ssh" ? [] : ["--ssh-local-first"]), "--",
-				`On the SSH project, perform these steps using exactly these tools: ` +
+				"--tools", "+codemode,+ls", ...(mode === "ssh" ? [] : ["--ssh-local-first"]), "--",
+				`First run this exact JavaScript in codemode to check tool discovery and routing: ${probe}\n` +
+				`Then, on the SSH project, perform these steps using exactly these tools: ` +
 				`read${suffix} source.txt; write${suffix} result.txt with exactly its contents; ` +
 				`edit${suffix} result.txt replacing ALPHA with BETA; ` +
 				`bash${suffix} command 'cp result.txt verified.txt'. Use relative paths. Then stop.`,
@@ -89,7 +96,12 @@ test("installed Pi works on the remote project, not its local launch directory",
 			for (const name of ["read", "write", "edit", "bash"]) {
 				assert.ok(starts.some((event) => event.toolName === name + suffix), `${mode}: missing ${name}${suffix}\n${output}`);
 			}
-			assert.ok(!events.filter(record).some((event) => event.type === "tool_execution_end" && event.isError), output);
+			const ends = events.filter(record).filter((event) => event.type === "tool_execution_end");
+			assert.ok(!ends.some((event) => event.isError), output);
+			const probeResult = JSON.stringify(ends.find((event) => event.toolName === "codemode")?.result ?? null);
+			assert.ok(probeResult.includes("SSH server evergreen."), output);
+			assert.ok(probeResult.includes(remoteMarker), output);
+			assert.equal(probeResult.includes("local-only-marker"), mode === "ssh-local-first", output);
 			assert.equal((await readFile(path.join(remote, "result.txt"), "utf8")).trimEnd(), `${nonce} BETA`);
 			assert.equal(await readFile(path.join(remote, "verified.txt"), "utf8"), await readFile(path.join(remote, "result.txt"), "utf8"));
 			assert.equal(await readFile(path.join(local, "source.txt"), "utf8"), "LOCAL_DECOY ALPHA\n");
