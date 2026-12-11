@@ -35,6 +35,8 @@ await writeFile(path.join(remoteDir, "remote.txt"), "REMOTE_ONLY\n");
 const localFile = path.join(root, "local.txt");
 await writeFile(localFile, "LOCAL_ONLY\n");
 
+const modelSection = "<model>\nYou are powered by the model test-model (provider: test).\n</model>";
+
 function harness(flags: string[], inherited = false, configPath?: string) {
 	if (inherited) process.env[INHERITED_PROJECT_ENV] = `test::${remoteDir}`;
 	else delete process.env[INHERITED_PROJECT_ENV];
@@ -71,7 +73,7 @@ function harness(flags: string[], inherited = false, configPath?: string) {
 		stop: () => handlers.get("session_shutdown")!({}, ctx),
 		bash: () => handlers.get("user_bash")!({}, ctx),
 		prompt: () => {
-			const event = { systemPrompt: `<cwd>\n${process.cwd().replace(/\\/g, "/")}\n</cwd>`, systemPromptOptions: { cwd: process.cwd() } };
+			const event = { systemPrompt: `${modelSection}\n\n<cwd>\n${process.cwd().replace(/\\/g, "/")}\n</cwd>`, systemPromptOptions: { cwd: process.cwd() } };
 			const result = handlers.get("before_agent_start")!(event, ctx);
 			promptCwd = event.systemPromptOptions.cwd;
 			return result?.systemPrompt;
@@ -126,10 +128,11 @@ test("startup modes and explicit opt-in", async (t) => {
 					assert.equal(h.messages.length, 1);
 					assert.equal(h.messages[0].content, `SSH connected to: test, CWD: ${remoteDir}`);
 					const expectedCwd = mode === "ssh-local-first" ? process.cwd().replace(/\\/g, "/") : remoteDir;
-					assert.ok(h.prompt().includes(`<cwd>\n${expectedCwd}\n</cwd>`));
+					const prompt = h.prompt();
+					assert.ok(prompt.startsWith(`${modelSection}\n\n<cwd>\n${expectedCwd}\n</cwd>`));
 					assert.equal(h.promptCwd().replace(/\\/g, "/"), expectedCwd);
 					if (mode !== "ssh-local-first") {
-						assert.ok(!h.prompt().includes(`<cwd>\n${process.cwd().replace(/\\/g, "/")}\n</cwd>`));
+						assert.ok(!prompt.includes(`<cwd>\n${process.cwd().replace(/\\/g, "/")}\n</cwd>`));
 					}
 				} finally { await h.stop(); }
 			});

@@ -62,10 +62,11 @@ E2E requires model-issued read/write/edit/bash calls in inherited SSH and
 local-first modes, verifies a remote-only nonce and resulting files, and ensures
 the local launch directory stays untouched. It also exercises `api()` and
 alternate tool spellings against explicit plain-SSH `ls` and the separate
-local-first `ls` and `ls-ssh` routes. Tested with installed Pi 1.9.0.
+local-first `ls` and `ls-ssh` routes. Tested with installed Pi 1.9.1.
 E2E also checks saved system-message cwd sections in both modes; the session
 header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
-prompt text and structured prompt cwd in remote and local-first modes.
+prompt text and structured prompt cwd, and verify that the adjacent `<model>`
+section passes through unchanged. Pi supplies that section for the current model.
 
 ## Pi 1.5.2 compatibility
 Missing-session-cwd Continue/Fork/Cancel handling and import-copy cleanup are
