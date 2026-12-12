@@ -35,8 +35,6 @@ await writeFile(path.join(remoteDir, "remote.txt"), "REMOTE_ONLY\n");
 const localFile = path.join(root, "local.txt");
 await writeFile(localFile, "LOCAL_ONLY\n");
 
-const modelSection = "<model>\nYou are powered by the model test-model (provider: test).\n</model>";
-
 function harness(flags: string[], inherited = false, configPath?: string) {
 	if (inherited) process.env[INHERITED_PROJECT_ENV] = `test::${remoteDir}`;
 	else delete process.env[INHERITED_PROJECT_ENV];
@@ -72,11 +70,15 @@ function harness(flags: string[], inherited = false, configPath?: string) {
 		start: () => handlers.get("session_start")!({}, ctx),
 		stop: () => handlers.get("session_shutdown")!({}, ctx),
 		bash: () => handlers.get("user_bash")!({}, ctx),
-		prompt: () => {
-			const event = { systemPrompt: `${modelSection}\n\n<cwd>\n${process.cwd().replace(/\\/g, "/")}\n</cwd>`, systemPromptOptions: { cwd: process.cwd() } };
-			const result = handlers.get("before_agent_start")!(event, ctx);
-			promptCwd = event.systemPromptOptions.cwd;
-			return result?.systemPrompt;
+		prompt: (modelId = "test-model") => {
+			const model = { id: modelId, name: modelId, provider: "test" };
+			const sections: Record<string, string> = { other_extension: "Keep this section." };
+			const options = { cwd: process.cwd(), model, sections };
+			assert.equal(handlers.get("before_agent_start")!({ systemPromptOptions: options }, ctx), undefined);
+			assert.equal(options.sections.other_extension, "Keep this section.");
+			assert.deepEqual(options.model, { id: modelId, name: modelId, provider: "test" });
+			promptCwd = options.cwd;
+			return options.sections.ssh_remote;
 		},
 		promptCwd: () => promptCwd,
 		async run(name: string, args: unknown) {
@@ -129,11 +131,9 @@ test("startup modes and explicit opt-in", async (t) => {
 					assert.equal(h.messages[0].content, `SSH connected to: test, CWD: ${remoteDir}`);
 					const expectedCwd = mode === "ssh-local-first" ? process.cwd().replace(/\\/g, "/") : remoteDir;
 					const prompt = h.prompt();
-					assert.ok(prompt.startsWith(`${modelSection}\n\n<cwd>\n${expectedCwd}\n</cwd>`));
+					assert.ok(prompt.includes(`SSH project: ${remoteDir}`));
 					assert.equal(h.promptCwd().replace(/\\/g, "/"), expectedCwd);
-					if (mode !== "ssh-local-first") {
-						assert.ok(!prompt.includes(`<cwd>\n${process.cwd().replace(/\\/g, "/")}\n</cwd>`));
-					}
+					assert.equal(h.prompt("switched-model"), prompt);
 				} finally { await h.stop(); }
 			});
 		}

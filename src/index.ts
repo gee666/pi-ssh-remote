@@ -499,55 +499,29 @@ export default function piSshRemote(pi: ExtensionAPI) {
 		return { operations: createRemoteBashOps(connection, localCwd) };
 	});
 
-	pi.on("before_agent_start", (event) => {
-		skillPaths = event.systemPromptOptions?.skills?.map((skill) => skill.filePath) ?? [];
+	pi.on("before_agent_start", ({ systemPromptOptions: options }) => {
+		skillPaths = options.skills?.map((skill) => skill.filePath) ?? [];
 		if (!connection) {
 			if (!fatalStartupError) return;
-			return {
-				systemPrompt:
-					`${event.systemPrompt}\n\nSSH remote mode was requested, but setup failed before remote tools could be registered. ` +
-					(mode === "ssh-local-first"
-						? `Unsuffixed tools and user ! commands still run locally in ${localCwd}; tools ending in -ssh refuse operations. `
-						: `Do not inspect or modify the local fallback directory as if it were the remote project. ` +
-							(mode === "ssh-local" ? `Explicit -local tools remain available in ${localCwd}. ` : "")) +
-					`Explain this SSH setup error to the user and ask them to fix it: ${fatalStartupError}`,
-			};
+			options.sections.ssh_remote = `SSH setup failed: ${fatalStartupError}\n` +
+				(mode === "ssh-local-first"
+					? `Unsuffixed file and shell tools and user ! commands are local in ${localCwd}; -ssh tools are unavailable. `
+					: `Do not use the local launch directory as a substitute for the SSH project. ` +
+						(mode === "ssh-local" ? `Explicit -local tools still work in ${localCwd}. ` : "")) +
+				`Report the setup error to the user and ask them to fix it.`;
+			return;
 		}
-		const remote = connection;
-		if (mode === "ssh-local-first") {
-			return {
-				systemPrompt: `${event.systemPrompt}\n\nLocal-first SSH mode is active. ` +
-					`Unsuffixed read, write, edit, bash, grep, find, and ls tools and user ! commands run LOCALLY in ${localCwd}. ` +
-					`Use read-ssh, write-ssh, edit-ssh, bash-ssh, grep-ssh, find-ssh, and ls-ssh only for the SSH project ` +
-					`${remote.remoteCwd} on '${remote.projectRef.serverName}' (${remote.target}). ` +
-					`Paths for -ssh tools are remote POSIX paths. read-ssh still checks advertised skill paths locally first. ` +
-					`Never confuse local files with remote files. ` +
-					(startupWarning ? `SSH startup warning: ${startupWarning}. SSH tools reconnect automatically. ` : ""),
-			};
-		}
-		// Keep Pi's persisted prompt sections in sync with the forced text prompt.
-		// Otherwise the session still advertises the local launch directory.
-		event.systemPromptOptions.cwd = remote.remoteCwd;
-		// Preserve advertised local skill paths, including project/package skills.
-		const replaced = event.systemPrompt.replace(`<cwd>\n${localCwd.replace(/\\/g, "/")}\n</cwd>`, `<cwd>\n${remote.remoteCwd}\n</cwd>`);
-		const warning = startupWarning
-			? ` The startup connection attempt failed (${startupWarning}), but the connection re-establishes automatically, so tool calls should be retried.`
-			: "";
-		return {
-			systemPrompt:
-				`${replaced}\n\n` +
-				(mode === "ssh-local"
-					? `SSH with local access is active. Unsuffixed grep, find, and ls also run remotely. ` +
-						`Use read-local, write-local, edit-local, bash-local, grep-local, find-local, and ls-local for LOCAL files in ${localCwd}. ` +
-						`User ! commands run remotely. Never confuse local files with remote files. `
-					: "") +
-				`SSH remote mode is active. The current project root is ${remote.remoteCwd} on the remote server ` +
-				`'${remote.projectRef.serverName}' (${remote.target}); the read, write, edit, and bash tools operate there transparently ` +
-				`over a persistent SSH connection. Use POSIX paths under ${remote.remoteCwd} for project files.${warning} ` +
-				`For available skills and their supporting files, use read with their advertised paths unchanged: ` +
-				`read checks locally first and uses the remote path only when the local skill file is absent. ` +
-				`If an SSH operation reports an authentication, host-key, network, timeout, or missing-path error, explain it clearly ` +
-				`to the user instead of repeatedly retrying the same action.`,
-		};
+		const localFirst = mode === "ssh-local-first";
+		if (!localFirst) options.cwd = connection.remoteCwd;
+		const routing = localFirst
+			? `Local-first SSH mode is active. Unsuffixed file and shell tools and user ! commands run locally in ${localCwd}; -ssh tools run remotely.`
+			: `Unsuffixed file and shell tools and user ! commands run remotely.` +
+				(mode === "ssh-local" ? ` Tools ending in -local run locally in ${localCwd} (for example, read-local).` : "");
+		options.sections.ssh_remote =
+			`SSH project: ${connection.remoteCwd} on '${connection.projectRef.serverName}' (${connection.target}).\n` +
+			`${routing} Use POSIX paths for remote files.\n` +
+			`Use ${localFirst ? "read-ssh" : "read"} with advertised skill paths unchanged; it checks those files and their supporting files locally first.\n` +
+			(startupWarning ? `SSH startup warning: ${startupWarning}. The tools reconnect automatically.\n` : "") +
+			`Report SSH errors to the user instead of repeatedly retrying the same operation.`;
 	});
 }

@@ -74,11 +74,12 @@ test("installed Pi works on the remote project, not its local launch directory",
 				"--no-prompt-templates", "--no-themes", "--no-context-files", "--offline",
 				"--session-dir", sessionDir, "--mode", "json", "--print", "--model", model,
 				"--tools", "+codemode,+ls", ...(mode === "ssh" ? [] : ["--ssh-local-first"]), "--",
-				`First run this exact JavaScript in codemode to check tool discovery and routing: ${probe}\n` +
-				`Then, on the SSH project, perform these steps using exactly these tools: ` +
-				`read${suffix} source.txt; write${suffix} result.txt with exactly its contents; ` +
-				`edit${suffix} result.txt replacing ALPHA with BETA; ` +
-				`bash${suffix} command 'cp result.txt verified.txt'. Use relative paths. Then stop.`,
+				`On the SSH project, make these four direct tool calls in order, using relative paths:\n` +
+				`1. read${suffix} source.txt.\n` +
+				`2. write${suffix} result.txt with exactly what read returned.\n` +
+				`3. edit${suffix} result.txt to replace ALPHA with BETA.\n` +
+				`4. bash${suffix} with the command 'cp result.txt verified.txt'.\n` +
+				`Do not use codemode for those four calls. After they finish, run this exact JavaScript in codemode: ${probe}`,
 			], local, {
 				...process.env, HOME: home, PI_CODING_AGENT_DIR: agentDir,
 				PI_CODING_AGENT_SSH_REMOTE_PROJECT: `evergreen::${remote}`,
@@ -86,15 +87,18 @@ test("installed Pi works on the remote project, not its local launch directory",
 			const sessions = (await readdir(sessionDir, { recursive: true })).filter((file) => file.endsWith(".jsonl"));
 			assert.equal(sessions.length, 1);
 			const entries: unknown[] = (await readFile(path.join(sessionDir, sessions[0]), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
-			const cwdSections = entries.filter(record).map((entry) => entry.message).filter(record)
-				.filter((message) => message.role === "system").map((message) => message.sections).filter(record)
-				.map((sections) => sections.cwd).filter((cwd) => typeof cwd === "string");
+			const systemSections = entries.filter(record).map((entry) => entry.message).filter(record)
+				.filter((message) => message.role === "system").map((message) => message.sections).filter(record);
+			const cwdSections = systemSections.map((sections) => sections.cwd).filter((cwd) => typeof cwd === "string");
 			assert.ok(cwdSections.length > 0, "session must persist the structured prompt cwd");
 			for (const cwd of cwdSections) assert.equal(cwd, `<cwd>\n${mode === "ssh" ? remote : local}\n</cwd>`);
+			assert.ok(systemSections.some(({ model }) => typeof model === "string" && model.startsWith("<model>\n")));
+			assert.ok(systemSections.some(({ ssh_remote }) => typeof ssh_remote === "string" && ssh_remote.includes(`SSH project: ${remote}`)));
 			const events: unknown[] = output.trim().split("\n").map((line) => JSON.parse(line));
 			const starts = events.filter(record).filter((event) => event.type === "tool_execution_start");
 			for (const name of ["read", "write", "edit", "bash"]) {
-				assert.ok(starts.some((event) => event.toolName === name + suffix), `${mode}: missing ${name}${suffix}\n${output}`);
+				assert.ok(starts.some((event) => event.toolName === name + suffix && !event.parentToolCallId),
+					`${mode}: missing direct ${name}${suffix}\n${output}`);
 			}
 			const ends = events.filter(record).filter((event) => event.type === "tool_execution_end");
 			assert.ok(!ends.some((event) => event.isError), output);

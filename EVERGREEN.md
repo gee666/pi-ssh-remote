@@ -4,7 +4,7 @@
 - Advertised skills and supporting files remain locally readable in SSH mode.
 - Uses public extension hooks, tool factories/operations, and TUI components.
 - No internal Pi APIs or private/deep Pi imports are used.
-- Main risks: cwd binding, fail-closed setup, switching, transport loss, and prompt drift.
+- Main risks: cwd binding, fail-closed setup, switching, transport loss, and tool loadout changes.
 
 ## Intent
 Start locally unless an SSH flag, dedicated settings file, or inherited project requests remote execution.
@@ -25,8 +25,9 @@ Hooks: `session_start`, `session_shutdown`, `before_agent_start`, `user_bash`.
 Exported read/write/edit/bash factories accept SSH operation adapters; exported
 search factories supply local mixed-mode tools. Tool execution context cwd is
 explicitly rebound for remote tools, since Pi otherwise supplies its local cwd.
-`systemPromptOptions.skills` identifies local skill paths; `.cwd` keeps the
-persisted prompt's project directory remote except in local-first mode.
+`systemPromptOptions.skills` identifies local skill paths; `.cwd` sets the
+prompt's project directory except in local-first mode. `.sections.ssh_remote`
+adds routing guidance without replacing Pi's model section or tool loadout.
 Remote search overrides `execute()` (GrepOperations cannot run remote rg).
 Remote reads use the supported `readFile` fallback, not optional streaming. UI uses dialogs,
 notifications, title, and a connected-only widget below the editor; path/import
@@ -34,10 +35,9 @@ pickers use public pi-tui components, input helpers, and keybindings.
 
 ## Internal Pi APIs
 None. No private imports, Pi source patching, or undocumented runtime access.
-Prompt cwd replacement depends on Pi's generated `<cwd>` section format, not an API.
 
 ## Weak points
-Pi prompt formatting and tool execution/schema changes can break remote intent.
+Pi tool loadout, execution, or schema changes can break remote intent.
 SSH/SFTP differences, shell quoting, Windows paths, atomic rename semantics,
 timeouts, host-key persistence, and reconnect races need regression coverage.
 Remote grep/find require rg/fd; plain SSH needs only SSH and bash.
@@ -58,15 +58,14 @@ loss, connection reuse, local opt-in, inherited selection, and fail-closed setup
 Transport integration covers atomic/binary I/O, SFTP fallback, reconnect, auth,
 host keys, cancellation, and exit codes. Tool-workflow integration joins actual
 Pi factories to SSH and checks the local-skill exception and project isolation.
-E2E requires model-issued read/write/edit/bash calls in inherited SSH and
-local-first modes, verifies a remote-only nonce and resulting files, and ensures
-the local launch directory stays untouched. It also exercises `api()` and
-alternate tool spellings against explicit plain-SSH `ls` and the separate
-local-first `ls` and `ls-ssh` routes. Tested with installed Pi 1.9.1.
-E2E also checks saved system-message cwd sections in both modes; the session
-header cwd intentionally remains local. Mode tests check both the forced `<cwd>`
-prompt text and structured prompt cwd, and verify that the adjacent `<model>`
-section passes through unchanged. Pi supplies that section for the current model.
+E2E asks for direct read/write/edit/bash calls in inherited SSH and local-first
+modes before probing codemode separately. It verifies a remote-only nonce and
+resulting files and checks that the local launch directory stays untouched. The
+probe exercises `api()` and alternate tool spellings against explicit plain-SSH
+`ls` and the separate local-first `ls` and `ls-ssh` routes. Tested with installed
+Pi 1.10.0. E2E checks saved cwd, SSH routing, and model sections in both modes;
+the session header cwd intentionally remains local. Mode tests verify structured
+prompt updates leave model metadata and other extensions' sections intact.
 
 ## Pi 1.5.2 compatibility
 Missing-session-cwd Continue/Fork/Cancel handling and import-copy cleanup are
@@ -105,6 +104,12 @@ command through `BashOperations` and send it to the SSH host's `bash -c`.
 Pi owns `SessionManager.open()` storage for new, forked, and cloned sessions;
 SSH cwd routing does not use the session file's directory. Pi's `@` file
 completion is separate from the extension's remote directory picker.
+
+## Pi 1.10.0 compatibility
+Pi owns the current model section, including after model switches. SSH only
+updates structured prompt inputs. Codemode's `reachesTools` and pending namespace
+changes require no routing changes here: SSH registers tools during startup or
+explicit commands, not lazily from tool calls.
 
 ## Relevant changelog topics
 Tool factory context/cwd and execution contracts; dynamic tool activation;
