@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { startServer } from "./test-server.ts";
 
 function text(result: { content: readonly ({ type: "text"; text: string } | { type: "image" })[] }): string {
@@ -91,6 +92,20 @@ test("public Pi tools complete a remote file workflow without touching the local
 					} finally {
 						await rm(spillPath, { force: true });
 					}
+
+					const exact = "@scope/会議　メモ.md";
+					const plain = "@scope/会議 メモ.md";
+					const url = pathToFileURL(path.join(remoteCwd, exact)).href;
+					await write.execute("unicode-write", { path: url, content: "exact spelling\n" });
+					assert.equal(await readFile(path.join(remoteCwd, exact), "utf8"), "exact spelling\n");
+					await write.execute("plain-write", { path: plain, content: "fallback spelling\n" });
+					assert.equal(text(await read.execute("exact-read", { path: exact })), "exact spelling\n");
+					assert.equal(text(await read.execute("url-read", { path: url })), "exact spelling\n");
+					await rm(path.join(remoteCwd, exact));
+					assert.equal(text(await read.execute("fallback-read", { path: url })), "fallback spelling\n");
+					await edit.execute("fallback-edit", { path: exact, edits: [{ oldText: "fallback spelling", newText: "edited fallback" }] });
+					assert.equal(await readFile(path.join(remoteCwd, plain), "utf8"), "edited fallback\n");
+					await assert.rejects(read.execute("missing", { path: "@scope/missing　file" }), { code: "ENOENT" });
 
 					// Only advertised skill files bypass SSH; ordinary relative reads above do not.
 					assert.equal(text(await read.execute("skill", { path: skill })), "LOCAL ADVERTISED SKILL\n");

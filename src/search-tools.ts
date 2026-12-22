@@ -8,6 +8,7 @@
  */
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { fileURLToPath } from "node:url";
 import {
 	createFindTool,
 	createGrepTool,
@@ -37,9 +38,9 @@ function integer(value: number | undefined, fallback: number, name: string, mini
 }
 
 // Resolve on the server, never via local homedir/path.resolve. A literal '$',
-// backtick, newline, or quote in a path stays literal. Only ~/ expands.
-function searchPath(value?: string): string {
-	const input = (value || ".").replace(/^@/, "");
+// backtick, newline, or quote in a path stays literal. Expand ~ on the server.
+function searchPath(value = "."): string {
+	const input = value.startsWith("file://") ? fileURLToPath(value, { windows: false }) : value || ".";
 	const expression = input === "~" ? '"$HOME"'
 		: input.startsWith("~/") ? `"$HOME"/${quote(input.slice(2))}` : quote(input);
 	return `search_path=${expression}\ncase "$search_path" in /*) ;; *) search_path="$PWD/$search_path" ;; esac\n`;

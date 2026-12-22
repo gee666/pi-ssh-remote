@@ -63,7 +63,7 @@ modes before probing codemode separately. It verifies a remote-only nonce and
 resulting files and checks that the local launch directory stays untouched. The
 probe exercises `api()` and alternate tool spellings against explicit plain-SSH
 `ls` and the separate local-first `ls` and `ls-ssh` routes. Tested with installed
-Pi 1.10.0. E2E checks saved cwd, SSH routing, and model sections in both modes;
+Pi 1.11.0. E2E checks saved cwd, SSH routing, and model sections in both modes;
 the session header cwd intentionally remains local. Mode tests verify structured
 prompt updates leave model metadata and other extensions' sections intact.
 
@@ -110,6 +110,14 @@ Pi owns the current model section, including after model switches. SSH only
 updates structured prompt inputs. Codemode's `reachesTools` and pending namespace
 changes require no routing changes here: SSH registers tools during startup or
 explicit commands, not lazily from tool calls.
+
+## Pi 1.11.0 compatibility
+Read/write/edit let Pi resolve literal paths and file URLs. Both SSH backends
+report missing paths as `ENOENT`, so Pi can retry alternate spellings for read
+and edit; writes use only the requested spelling. Remote search uses literal
+paths and file URLs without Pi's spelling retries, and expands `~` on the server.
+The local skill exception no longer strips `@`. Pi names image reads and owns
+Markdown file links, which resolve locally, not against the SSH project.
 
 ## Relevant changelog topics
 Tool factory context/cwd and execution contracts; dynamic tool activation;

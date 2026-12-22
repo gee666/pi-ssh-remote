@@ -5,6 +5,7 @@ import { access, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises
 import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import type { ClientChannel } from "ssh2";
 import { createFindTool, createGrepTool, createLsTool } from "@earendil-works/pi-coding-agent";
 import type { RemoteConnection } from "../src/connection.ts";
@@ -112,7 +113,7 @@ test("native names and schemas, lazy construction and remote-only ls", async () 
 	} finally { await f.cleanup(); }
 });
 
-test("remote cwd is read at execution time; relative, absolute, @ and remote home paths", async () => {
+test("remote cwd is read at execution time; literal names, file URLs and remote home paths", async () => {
 	const f = await fixture();
 	try {
 		const other = join(f.root, "other");
@@ -120,7 +121,12 @@ test("remote cwd is read at execution time; relative, absolute, @ and remote hom
 		await writeFile(join(other, "OTHER"), "");
 		await writeFile(join(f.home, "HOME_ONLY"), "");
 		const ls = f.tools[2];
-		assert.equal(text(await ls.execute("ls", { path: `@${other}` })), "OTHER");
+		const scoped = join(f.project, "@scope　#sources");
+		await mkdir(scoped);
+		await writeFile(join(scoped, "SCOPED"), "");
+		assert.equal(text(await ls.execute("ls", { path: "@scope　#sources" })), "SCOPED");
+		assert.equal(text(await ls.execute("ls", { path: pathToFileURL(scoped).href })), "SCOPED");
+		assert.equal(text(await ls.execute("ls", { path: other })), "OTHER");
 		assert.equal(text(await ls.execute("ls", { path: "~" })), "HOME_ONLY");
 		assert.equal(text(await ls.execute("ls", { path: "~/../other" })), "OTHER");
 		f.remote.remoteCwd = other;

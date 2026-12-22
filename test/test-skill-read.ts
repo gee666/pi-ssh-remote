@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { createReadTool } from "@earendil-works/pi-coding-agent";
 import { withLocalSkillReads } from "../src/skill-read.ts";
 
@@ -29,11 +30,13 @@ test("skill reads prefer local files; ordinary and absent files stay remote", as
 			return result.content.filter((item) => item.type === "text").map((item) => item.text).join("\n");
 		};
 		assert.match(await read(skill), /local skill/);
-		assert.match(await read(`@${skill}`, 2, 1), /^second line/);
+		assert.match(await read(pathToFileURL(skill).href, 2, 1), /^second line/);
 		assert.match(await read("custom-package/SKILL.md"), /local skill/);
 		assert.equal(await read(reference), "local reference");
 		assert.equal(await read(standalone), "standalone skill");
 		assert.deepEqual(calls, []);
+		assert.equal(await read("@custom-package/SKILL.md"), "remote");
+		assert.equal(calls.at(-1), "/remote/@custom-package/SKILL.md");
 		assert.equal(await read(join(root, "normal.txt")), "remote");
 		assert.equal(await read("normal.txt"), "remote");
 		assert.equal(calls.at(-1), "/remote/normal.txt");
